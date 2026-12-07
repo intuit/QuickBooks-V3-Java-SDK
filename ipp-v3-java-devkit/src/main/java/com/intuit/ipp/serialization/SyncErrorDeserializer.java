@@ -45,7 +45,10 @@ import com.intuit.ipp.util.Logger;
 
 public class SyncErrorDeserializer extends JsonDeserializer<SyncError> {
 	
-	ObjectMapper mapper = new ObjectMapper();
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = createObjectMapper();
 	
 	/**
 	 * logger instance
@@ -77,15 +80,6 @@ public class SyncErrorDeserializer extends JsonDeserializer<SyncError> {
 	@SuppressWarnings("deprecation")
 	@Override
 	public SyncError deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
-		
-
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
 		//Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
 
@@ -155,6 +149,22 @@ public class SyncErrorDeserializer extends JsonDeserializer<SyncError> {
             }
 		}
 		return syncObject;
+	}
+
+	/**
+	 * Method to create the object mapper
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	private static ObjectMapper createObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
 	}
 
 }

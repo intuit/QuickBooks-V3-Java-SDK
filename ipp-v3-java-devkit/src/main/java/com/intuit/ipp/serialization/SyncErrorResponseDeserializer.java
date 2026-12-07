@@ -29,16 +29,11 @@ import javax.xml.bind.JAXBElement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.databind.AnnotationIntrospector;
 import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.module.jaxb.JaxbAnnotationIntrospector;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.introspect.AnnotationIntrospectorPair;
 
 import com.intuit.ipp.data.CustomFieldDefinition;
 import com.intuit.ipp.data.Fault;
@@ -70,20 +65,16 @@ public class SyncErrorResponseDeserializer extends JsonDeserializer<SyncErrorRes
 	 */
 	private static final String LATESTUPLOADTIME = "latestUploadTime";
 
+	/**
+	 * the object mapper for SyncError, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper syncErrorMapper = createObjectMapper("SyncErrorDeserializer",
+			SyncError.class, new SyncErrorDeserializer());
+
 	@SuppressWarnings("deprecation")
 	@Override
 	public SyncErrorResponse deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-		
 		DateFormat date = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
-		
-
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
 		//Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
@@ -143,14 +134,25 @@ public class SyncErrorResponseDeserializer extends JsonDeserializer<SyncErrorRes
 	 * @return QueryResponse
 	 */
 	private SyncError getSyncError(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
+		return syncErrorMapper.treeToValue(jsonNode, SyncError.class);
+	}
 
-		SimpleModule simpleModule = new SimpleModule("SyncErrorDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(SyncError.class, new SyncErrorDeserializer());
+	/**
+	 * Method to create an object mapper that uses the given custom deserializer
+	 * 
+	 * @param moduleName the module name
+	 * @param type the type to deserialize
+	 * @param deserializer the custom deserializer
+	 * @return ObjectMapper the object mapper
+	 */
+	private static <T> ObjectMapper createObjectMapper(String moduleName, Class<T> type, JsonDeserializer<T> deserializer) {
+		ObjectMapper objectMapper = new ObjectMapper();
 
-		mapper.registerModule(simpleModule);
+		SimpleModule simpleModule = new SimpleModule(moduleName, new Version(1, 0, 0, null));
+		simpleModule.addDeserializer(type, deserializer);
 
-		return mapper.treeToValue(jsonNode, SyncError.class);
+		objectMapper.registerModule(simpleModule);
+		return objectMapper;
 	}
 
 }
