@@ -77,18 +77,14 @@ public class QueryResponseDeserializer extends JsonDeserializer<QueryResponse> {
 	 */
 	private ObjectFactory objFactory = new ObjectFactory();
 
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = createObjectMapper();
+
 	@SuppressWarnings("deprecation")
 	@Override
 	public QueryResponse deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
 		//Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
 
@@ -132,9 +128,6 @@ public class QueryResponseDeserializer extends JsonDeserializer<QueryResponse> {
 
 								JsonNode jn3 = iteJson2.next();
 
-								// set the CustomFieldDefinition deserializer
-								registerModulesForCustomFieldDef(mapper);
-
 								//Force the data to be casted to its type
 								Object intuitType = mapper.treeToValue(jn3, JsonResourceTypeLocator.lookupType(rtKey));
 								//Double check
@@ -144,9 +137,6 @@ public class QueryResponseDeserializer extends JsonDeserializer<QueryResponse> {
 									rt.setIntuitObject(intuitObject);
 								}
 							}
-
-							// set the CustomFieldDefinition deserializer
-							registerModulesForCustomFieldDef(mapper);
 
 							// set the query response object to be the recurring transaction
 							Object intuitType = rt;
@@ -171,8 +161,6 @@ public class QueryResponseDeserializer extends JsonDeserializer<QueryResponse> {
 						Iterator<JsonNode> iteJson = jn1.iterator();
 						while (iteJson.hasNext()) {
 							JsonNode jn2 = iteJson.next();
-							// set the CustomFieldDefinition deserializer
-							registerModulesForCustomFieldDef(mapper);
 							//Force the data to be casted to its type
 							Object intuitType = mapper.treeToValue(jn2, JsonResourceTypeLocator.lookupType(key));
 							//Double check
@@ -192,11 +180,30 @@ public class QueryResponseDeserializer extends JsonDeserializer<QueryResponse> {
 	}
 
 	/**
+	 * Method to create the object mapper
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	@SuppressWarnings("deprecation")
+	private static ObjectMapper createObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		registerModulesForCustomFieldDef(objectMapper);
+		return objectMapper;
+	}
+
+	/**
 	 * Method to add custom deserializer for CustomFieldDefinition
 	 * 
 	 * @param objectMapper the Jackson object mapper
 	 */
-	private void registerModulesForCustomFieldDef(ObjectMapper objectMapper) {
+	private static void registerModulesForCustomFieldDef(ObjectMapper objectMapper) {
 		SimpleModule simpleModule = new SimpleModule("CustomFieldDefinition", new Version(1, 0, 0, null));
 		simpleModule.addDeserializer(CustomFieldDefinition.class, new CustomFieldDefinitionDeserializer());
 		objectMapper.registerModule(simpleModule);

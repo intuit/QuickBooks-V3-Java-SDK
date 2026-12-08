@@ -58,19 +58,21 @@ public class CDCQueryResponseDeserializer extends JsonDeserializer<CDCResponse> 
 	 * variable QUERY_RESPONSE
 	 */
 	private static final String QUERY_RESPONSE = "QueryResponse";
+
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = createObjectMapper();
+
+	/**
+	 * the object mapper for QueryResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper queryResponseMapper = createObjectMapper("QueryResponseDeserializer",
+			QueryResponse.class, new QueryResponseDeserializer());
 	
 	@SuppressWarnings("deprecation")
 	@Override
 	public CDCResponse deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
 		//Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
 
@@ -117,13 +119,42 @@ public class CDCQueryResponseDeserializer extends JsonDeserializer<CDCResponse> 
 	 * @return QueryResponse
 	 */
 	private QueryResponse getQueryResponse(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
+		return queryResponseMapper.treeToValue(jsonNode, QueryResponse.class);
+	}
 
-		SimpleModule simpleModule = new SimpleModule("QueryResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(QueryResponse.class, new QueryResponseDeserializer());
+	/**
+	 * Method to create the object mapper
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	@SuppressWarnings("deprecation")
+	private static ObjectMapper createObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JaxbAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
+	}
 
-		mapper.registerModule(simpleModule);
+	/**
+	 * Method to create an object mapper that uses the given custom deserializer
+	 * 
+	 * @param moduleName the module name
+	 * @param type the type to deserialize
+	 * @param deserializer the custom deserializer
+	 * @return ObjectMapper the object mapper
+	 */
+	private static <T> ObjectMapper createObjectMapper(String moduleName, Class<T> type, JsonDeserializer<T> deserializer) {
+		ObjectMapper objectMapper = new ObjectMapper();
 
-		return mapper.treeToValue(jsonNode, QueryResponse.class);
+		SimpleModule simpleModule = new SimpleModule(moduleName, new Version(1, 0, 0, null));
+		simpleModule.addDeserializer(type, deserializer);
+
+		objectMapper.registerModule(simpleModule);
+		return objectMapper;
 	}
 }
