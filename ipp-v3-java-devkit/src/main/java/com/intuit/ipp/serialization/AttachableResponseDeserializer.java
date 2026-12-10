@@ -44,6 +44,11 @@ public class AttachableResponseDeserializer extends JsonDeserializer<AttachableR
 	 * variable ATTACHABLE
 	 */
 	private static final String ATTACHABLE = "Attachable";
+
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = createObjectMapper();
 	
 	/**
 	 * {@inheritDoc}}
@@ -51,16 +56,6 @@ public class AttachableResponseDeserializer extends JsonDeserializer<AttachableR
 	@SuppressWarnings("deprecation")
 	@Override
 	public AttachableResponse deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-
-        mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
 		//Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
 
@@ -81,6 +76,24 @@ public class AttachableResponseDeserializer extends JsonDeserializer<AttachableR
 			}
 		}
 		return qr;
+	}
+
+	/**
+	 * Method to create the object mapper
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	@SuppressWarnings("deprecation")
+	private static ObjectMapper createObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
 	}
 
 }
