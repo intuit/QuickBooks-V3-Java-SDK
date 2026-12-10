@@ -236,6 +236,16 @@ public class JSONSerializer implements IEntitySerializer {
 	private static final org.slf4j.Logger LOG = Logger.getLogger();
 
 	/**
+	 * the object mapper to serialize, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper serializeMapper = createSerializeMapper();
+
+	/**
+	 * the object mapper to deserialize, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper deserializeMapper = createDeserializeMapper();
+
+	/**
 	 * {@inheritDoc}
 	 */
 	@SuppressWarnings("unchecked")
@@ -245,33 +255,15 @@ public class JSONSerializer implements IEntitySerializer {
 			return null;
 		}
 
-		ObjectMapper mapper = new ObjectMapper();
-		AnnotationIntrospector primary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector secondary =new JakartaXmlBindAnnotationIntrospector(mapper.getTypeFactory());
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-
-		mapper.setAnnotationIntrospector(pair);
-		mapper.setSerializationInclusion(Include.NON_NULL);
-
-		registerModulesForEnum(mapper);
-
-		SimpleModule testModule = new SimpleModule("BatchItemRequest", new Version(1, 0, 0, null));
-		testModule.addSerializer(BatchItemRequest.class, new BatchItemRequestSerializer());
-		mapper.registerModule(testModule);
-		
-		testModule = new SimpleModule("RecurringTransaction", new Version(1, 0, 0, null));
-		testModule.addSerializer(RecurringTransaction.class, new RecurringTransactionSerializer());
-		mapper.registerModule(testModule);
-
 		String json = null;
 		try {
 			if(object instanceof TaxService)
 			{
-				json = mapper.writeValueAsString(((TaxService) object));
+				json = serializeMapper.writeValueAsString(((TaxService) object));
 			}
 			else
 			{
-			json = mapper.writeValueAsString(((JAXBElement<T>) object).getValue());
+			json = serializeMapper.writeValueAsString(((JAXBElement<T>) object).getValue());
 			}
 		} catch (Exception e) {
 			LOG.error("Exception while json serialize", e);
@@ -286,28 +278,15 @@ public class JSONSerializer implements IEntitySerializer {
 	public Response deserialize(String json, Class<?> cl) throws SerializationException {
 
 		Response intuitResponse = null;
-		ObjectMapper mapper = new ObjectMapper();
-
-        mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
-		SimpleModule simpleModule = new SimpleModule("IntuitResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(IntuitResponse.class, new IntuitResponseDeserializer());
-		mapper.registerModule(simpleModule);
-
-		simpleModule = new SimpleModule("TaxServiceDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(TaxService.class, new TaxServiceDeserializer());
-		mapper.registerModule(simpleModule);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-		
-
 
 		try {
 			if(cl.getName().equalsIgnoreCase("com.intuit.ipp.data.TaxService"))
 			{
-				intuitResponse = (Response) mapper.readValue(json, TaxService.class);
+				intuitResponse = (Response) deserializeMapper.readValue(json, TaxService.class);
 			}
 			else
 			{
-			intuitResponse = mapper.readValue(json, IntuitResponse.class);
+			intuitResponse = deserializeMapper.readValue(json, IntuitResponse.class);
 			}
 		} catch (Exception e) {
 			LOG.error("Exception while json deserialize", e);
@@ -317,11 +296,57 @@ public class JSONSerializer implements IEntitySerializer {
 	}
 
 	/**
+	 * Method to create the object mapper to serialize
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	private static ObjectMapper createSerializeMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		AnnotationIntrospector primary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JakartaXmlBindAnnotationIntrospector(objectMapper.getTypeFactory());
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.setSerializationInclusion(Include.NON_NULL);
+
+		registerModulesForEnum(objectMapper);
+
+		SimpleModule testModule = new SimpleModule("BatchItemRequest", new Version(1, 0, 0, null));
+		testModule.addSerializer(BatchItemRequest.class, new BatchItemRequestSerializer());
+		objectMapper.registerModule(testModule);
+		
+		testModule = new SimpleModule("RecurringTransaction", new Version(1, 0, 0, null));
+		testModule.addSerializer(RecurringTransaction.class, new RecurringTransactionSerializer());
+		objectMapper.registerModule(testModule);
+		return objectMapper;
+	}
+
+	/**
+	 * Method to create the object mapper to deserialize
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	@SuppressWarnings("deprecation")
+	private static ObjectMapper createDeserializeMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
+		SimpleModule simpleModule = new SimpleModule("IntuitResponseDeserializer", new Version(1, 0, 0, null));
+		simpleModule.addDeserializer(IntuitResponse.class, new IntuitResponseDeserializer());
+		objectMapper.registerModule(simpleModule);
+
+		simpleModule = new SimpleModule("TaxServiceDeserializer", new Version(1, 0, 0, null));
+		simpleModule.addDeserializer(TaxService.class, new TaxServiceDeserializer());
+		objectMapper.registerModule(simpleModule);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
+	}
+
+	/**
 	 * Method to add custom Json serializers for all Enum classes
 	 * 
 	 * @param objectMapper the Jackson object mapper
 	 */
-	private void registerModulesForEnum(ObjectMapper objectMapper) {
+	private static void registerModulesForEnum(ObjectMapper objectMapper) {
 		SimpleModule module = new SimpleModule("AccountClassificationEnum", new Version(1, 0, 0, null));
 	    module.addSerializer(AccountClassificationEnum.class, new AccountClassificationEnumJsonSerializer());
 	    objectMapper.registerModule(module);

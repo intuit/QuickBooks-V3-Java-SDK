@@ -52,6 +52,11 @@ public class WebhooksService {
 	 * define algorithm
 	 */
 	private static final String ALGORITHM = "HmacSHA256";
+
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = new ObjectMapper();
 	
 	public boolean verifyPayload(String intuitSignature, String payload) {	
 		try {
@@ -78,7 +83,6 @@ public class WebhooksService {
 			return null;
 		}
 		try {
-			ObjectMapper mapper = new ObjectMapper();
 			return mapper.readValue(payload, WebhooksEvent.class);
 		} catch (JsonParseException e) {
 			LOG.error("Error while parsing payload", e);
@@ -104,7 +108,6 @@ public class WebhooksService {
             return null;
         }
         try {
-            ObjectMapper mapper = new ObjectMapper();
             return mapper.readValue(payload, new TypeReference<List<WebhooksCloudEvents>>() {});
         } catch (JsonParseException e) {
             LOG.error("Error while parsing new webhooks payload", e);

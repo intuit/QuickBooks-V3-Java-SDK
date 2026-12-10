@@ -16,6 +16,7 @@
 package com.intuit.ipp.serialization;
 
 import java.io.IOException;
+import java.lang.Class;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -130,24 +131,55 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	private ObjectFactory objFactory = new ObjectFactory();
 
 	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper responseMapper = createObjectMapper(false);
+
+	/**
+	 * the object mapper used once a Fault has been read, which also matches property names case-insensitively,
+	 * shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper faultResponseMapper = createObjectMapper(true);
+
+	/**
+	 * the object mapper for QueryResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper queryResponseMapper = createObjectMapper("QueryResponseDeserializer",
+			QueryResponse.class, new QueryResponseDeserializer());
+
+	/**
+	 * the object mapper for CDCResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper cdcQueryResponseMapper = createObjectMapper("CDCQueryResponseDeserializer",
+			CDCResponse.class, new CDCQueryResponseDeserializer());
+
+	/**
+	 * the object mapper for BatchItemResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper batchItemResponseMapper = createObjectMapper("BatchItemResponseDeserializer",
+			BatchItemResponse.class, new BatchItemResponseDeserializer());
+
+	/**
+	 * the object mapper for AttachableResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper attachableResponseMapper = createObjectMapper("AttachableResponseDeserializer",
+			AttachableResponse.class, new AttachableResponseDeserializer());
+
+	/**
+	 * the object mapper for SyncErrorResponse, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper syncErrorResponseMapper = createObjectMapper("SyncErrorResponseDeserializer",
+			SyncErrorResponse.class, new SyncErrorResponseDeserializer());
+
+	/**
 	 * {@inheritDoc}}
 	 */
 	@SuppressWarnings("deprecation")
 	@Override
 	public IntuitResponse deserialize(JsonParser jp, DeserializationContext desContext) 
 			throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
+		ObjectMapper mapper = responseMapper;
 		Report report = new Report();
-
-        mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
 
         //Read the QueryResponse as a tree
 		JsonNode jn = jp.readValueAsTree();
@@ -167,7 +199,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 
 			//Attributes
 			if (key.equalsIgnoreCase(FAULT)) {
-				mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
+				mapper = faultResponseMapper;
 				qr.setFault(mapper.treeToValue(jn.get(key), Fault.class));
 				continue;
 			} else if (key.equalsIgnoreCase(REPORT)) {
@@ -261,9 +293,6 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 						rt.setIntuitObject(intuitObject);
 					}
 
-					// set the CustomFieldDefinition deserializer
-					registerModulesForCustomFieldDef(mapper);
-
 					Object obj = rt;
 					if (obj instanceof IntuitEntity) {
 						intuitResponseDeserializerHelper.updateBigDecimalScale((IntuitEntity) obj);
@@ -276,8 +305,6 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 				String entity = key;
 				LOG.debug("entity key : " + key);
 				if (JsonResourceTypeLocator.lookupType(entity) != null) {
-					// set the CustomFieldDefinition deserializer
-					registerModulesForCustomFieldDef(mapper);
 					Object intuitType = mapper.treeToValue(jn.get(key), JsonResourceTypeLocator.lookupType(entity));
 					if (intuitType instanceof IntuitEntity) {
 
@@ -351,15 +378,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	 * @return QueryResponse
 	 */
 	private QueryResponse getQueryResponse(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-
-		SimpleModule simpleModule = new SimpleModule("QueryResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(QueryResponse.class, new QueryResponseDeserializer());
-
-		mapper.registerModule(simpleModule);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-		return mapper.treeToValue(jsonNode, QueryResponse.class);
+		return queryResponseMapper.treeToValue(jsonNode, QueryResponse.class);
 	}
 	
 	/**
@@ -369,15 +388,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	 * @return CDCResponse
 	 */
 	private CDCResponse getCDCQueryResponse(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-
-		SimpleModule simpleModule = new SimpleModule("CDCQueryResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(CDCResponse.class, new CDCQueryResponseDeserializer());
-
-		mapper.registerModule(simpleModule);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-		return mapper.treeToValue(jsonNode, CDCResponse.class);
+		return cdcQueryResponseMapper.treeToValue(jsonNode, CDCResponse.class);
 	}
 	
 	/**
@@ -387,15 +398,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	 * @return BatchItemResponse the batch item response
 	 */
 	private BatchItemResponse getBatchItemResponse(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-
-		SimpleModule simpleModule = new SimpleModule("BatchItemResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(BatchItemResponse.class, new BatchItemResponseDeserializer());
-
-		mapper.registerModule(simpleModule);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-		return mapper.treeToValue(jsonNode, BatchItemResponse.class);
+		return batchItemResponseMapper.treeToValue(jsonNode, BatchItemResponse.class);
 	}
 	
 	/**
@@ -405,15 +408,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	 * @return QueryResponse
 	 */
 	private AttachableResponse getAttachableResponse(JsonNode jsonNode) throws IOException {
-		ObjectMapper mapper = new ObjectMapper();
-
-		SimpleModule simpleModule = new SimpleModule("AttachableResponseDeserializer", new Version(1, 0, 0, null));
-		simpleModule.addDeserializer(AttachableResponse.class, new AttachableResponseDeserializer());
-
-		mapper.registerModule(simpleModule);
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-		return mapper.treeToValue(jsonNode, AttachableResponse.class);
+		return attachableResponseMapper.treeToValue(jsonNode, AttachableResponse.class);
 	}
 	
 	/**
@@ -421,7 +416,7 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	 * 
 	 * @param objectMapper the Jackson object mapper
 	 */
-	private void registerModulesForCustomFieldDef(ObjectMapper objectMapper) {
+	private static void registerModulesForCustomFieldDef(ObjectMapper objectMapper) {
 		SimpleModule simpleModule = new SimpleModule("CustomFieldDefinition", new Version(1, 0, 0, null));
 		simpleModule.addDeserializer(CustomFieldDefinition.class, new CustomFieldDefinitionDeserializer());
 		objectMapper.registerModule(simpleModule);
@@ -429,16 +424,47 @@ public class IntuitResponseDeserializer extends JsonDeserializer<IntuitResponse>
 	}
 
     private SyncErrorResponse getSyncErrorResponse(JsonNode jsonNode) throws IOException {
-        ObjectMapper mapper = new ObjectMapper();
-
-        SimpleModule simpleModule = new SimpleModule("SyncErrorResponseDeserializer", new Version(1, 0, 0, null));
-        simpleModule.addDeserializer(SyncErrorResponse.class, new SyncErrorResponseDeserializer());
-
-        mapper.registerModule(simpleModule);
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-        return mapper.treeToValue(jsonNode, SyncErrorResponse.class);
+        return syncErrorResponseMapper.treeToValue(jsonNode, SyncErrorResponse.class);
     }
 
+	/**
+	 * Method to create the object mapper
+	 * 
+	 * @param caseInsensitiveProperties whether property names are matched case-insensitively
+	 * @return ObjectMapper the object mapper
+	 */
+	@SuppressWarnings("deprecation")
+	private static ObjectMapper createObjectMapper(boolean caseInsensitiveProperties) {
+		ObjectMapper objectMapper = new ObjectMapper();
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS,true);
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, caseInsensitiveProperties);
+		registerModulesForCustomFieldDef(objectMapper);
+		return objectMapper;
+	}
+
+	/**
+	 * Method to create an object mapper that uses the given custom deserializer
+	 * 
+	 * @param moduleName the module name
+	 * @param type the type to deserialize
+	 * @param deserializer the custom deserializer
+	 * @return ObjectMapper the object mapper
+	 */
+	private static <T> ObjectMapper createObjectMapper(String moduleName, Class<T> type, JsonDeserializer<T> deserializer) {
+		ObjectMapper objectMapper = new ObjectMapper();
+
+		SimpleModule simpleModule = new SimpleModule(moduleName, new Version(1, 0, 0, null));
+		simpleModule.addDeserializer(type, deserializer);
+
+		objectMapper.registerModule(simpleModule);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
+	}
 
 }

@@ -75,6 +75,11 @@ public class BatchItemRequestSerializer extends JsonSerializer<BatchItemRequest>
 	 */
 	private static final String OPTIONS_DATA = "optionsData";
 
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = getObjectMapper();
+
 	@Override
 	public void serialize(BatchItemRequest batchItemRequest, JsonGenerator jgen, SerializerProvider provider) throws IOException {
 
@@ -145,7 +150,6 @@ public class BatchItemRequestSerializer extends JsonSerializer<BatchItemRequest>
 	 *             throws SerializationException
 	 */
 	private String getCDCQueryJson(CDCQuery cdcQuery) throws SerializationException {
-		ObjectMapper mapper = getObjectMapper();
 		String json = null;
 		try {
 			json = mapper.writeValueAsString(cdcQuery);
@@ -161,16 +165,16 @@ public class BatchItemRequestSerializer extends JsonSerializer<BatchItemRequest>
 	 * 
 	 * @return ObjectMapper the object mapper
 	 */
-	private ObjectMapper getObjectMapper() {
-		ObjectMapper mapper = new ObjectMapper();
+	private static ObjectMapper getObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
 		AnnotationIntrospector primary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector secondary = new JakartaXmlBindAnnotationIntrospector(mapper.getTypeFactory());
+		AnnotationIntrospector secondary = new JakartaXmlBindAnnotationIntrospector(objectMapper.getTypeFactory());
 		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
 
-		mapper.setAnnotationIntrospector(pair);
-		mapper.setSerializationInclusion(Include.NON_NULL);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.setSerializationInclusion(Include.NON_NULL);
 
-		return mapper;
+		return objectMapper;
 	}
 
 }

@@ -49,7 +49,10 @@ public class TaxServiceDeserializer extends JsonDeserializer<TaxService>{
 	 */
 	private static final String FAULT = "Fault";
 	
-
+	/**
+	 * the object mapper, shared across threads so it must not be reconfigured after creation
+	 */
+	private static final ObjectMapper mapper = createObjectMapper();
 	
 	
 	/**
@@ -59,16 +62,7 @@ public class TaxServiceDeserializer extends JsonDeserializer<TaxService>{
 	@Override
 	public TaxService deserialize(JsonParser jp, DeserializationContext desContext) throws IOException {
 		
-		ObjectMapper mapper = new ObjectMapper();
 		TaxService taxService = new TaxService();
-
-		//Make the mapper JAXB annotations aware
-				AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
-				AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-				AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-				mapper.setAnnotationIntrospector(pair);
-				
-				mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 		
 		//mapper.setPropertyNamingStrategy(PascalCaseStrategy);
 
@@ -121,16 +115,6 @@ public class TaxServiceDeserializer extends JsonDeserializer<TaxService>{
 	{
 		TaxRateDetails taxRateDetails = new TaxRateDetails();
 		
-		ObjectMapper mapper = new ObjectMapper();
-		
-		//Make the mapper JAXB annotations aware
-		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector(mapper.getTypeFactory());
-		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
-		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
-		mapper.setAnnotationIntrospector(pair);
-		
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-		
 		Iterator<String> ite = jn.fieldNames();
 		
 		while (ite.hasNext()) {
@@ -154,5 +138,21 @@ public class TaxServiceDeserializer extends JsonDeserializer<TaxService>{
 		}
 		}
 		return taxRateDetails;
+	}
+
+	/**
+	 * Method to create the object mapper
+	 * 
+	 * @return ObjectMapper the object mapper
+	 */
+	private static ObjectMapper createObjectMapper() {
+		ObjectMapper objectMapper = new ObjectMapper();
+		//Make the mapper JAXB annotations aware
+		AnnotationIntrospector primary = new JakartaXmlBindAnnotationIntrospector();
+		AnnotationIntrospector secondary = new JacksonAnnotationIntrospector();
+		AnnotationIntrospector pair = new AnnotationIntrospectorPair(primary, secondary);
+		objectMapper.setAnnotationIntrospector(pair);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return objectMapper;
 	}
 }
